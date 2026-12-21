@@ -1,0 +1,63 @@
+blueprint:
+  name: Daily affirmations to a Cast speaker
+  description: Play generic public MP3s in the morning, on demand before leaving, and when one person returns.
+  domain: automation
+  input:
+    speaker:
+      name: Google Cast speaker
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+              integration: cast
+    resident:
+      name: Person to watch for arrival
+      selector:
+        entity:
+          filter:
+            - domain: person
+    leaving_button:
+      name: Before leaving input button helper
+      selector:
+        entity:
+          filter:
+            - domain: input_button
+    media_base:
+      name: Public Pages base URL
+      default: https://jacksonnijel70-netizen.github.io/rootid-affirmations
+      selector:
+        text:
+    morning_time:
+      name: Morning time (Home Assistant local time)
+      default: "06:30:00"
+      selector:
+        time:
+variables:
+  base: !input media_base
+  player: !input speaker
+triggers:
+  - trigger: time
+    at: !input morning_time
+    id: morning
+  - trigger: state
+    entity_id: !input leaving_button
+    not_from: [unavailable, unknown]
+    not_to: [unavailable, unknown]
+    id: leaving
+  - trigger: state
+    entity_id: !input resident
+    not_from: [home, unavailable, unknown]
+    to: home
+    for: "00:01:00"
+    id: arrival
+conditions:
+  - condition: template
+    value_template: "{{ trigger is defined and trigger.id in ['morning', 'leaving', 'arrival'] and states(player) not in ['playing', 'paused', 'buffering', 'unavailable', 'unknown'] }}"
+actions:
+  - action: media_player.play_media
+    target:
+      entity_id: !input speaker
+    data:
+      media_content_id: "{{ base.rstrip('/') }}/{{ trigger.id }}.mp3?v={{ now().date().isoformat() }}"
+      media_content_type: audio/mpeg
+mode: single
